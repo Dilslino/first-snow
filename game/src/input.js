@@ -1,4 +1,4 @@
-// Midnight Derby — keyboard and mouse input. WASD or arrows move the player
+// First Snow — keyboard and mouse input. WASD or arrows move the player
 // nearest the ball (the game auto-switches), Space taps to pass and holding it
 // charges a shot, Shift sprints, and a mouse click passes toward the cursor.
 

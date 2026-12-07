@@ -1,4 +1,4 @@
-// Midnight Derby — every sound is synthesized with WebAudio in code: a whistle
+// First Snow — every sound is synthesized with WebAudio in code: a whistle
 // from oscillators, a kick thump from a filtered sine drop, and crowd noise from
 // a shaped noise buffer. No audio file is loaded, ever.
 

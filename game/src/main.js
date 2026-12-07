@@ -1,4 +1,4 @@
-// Midnight Derby — boot and the one loop: input is read every frame, the match
+// First Snow — boot and the one loop: input is read every frame, the match
 // advances in fixed 1/60 s steps, and the renderer paints what is there. The
 // match moves between title, play, goal, half-time and full-time screens.
 //
@@ -58,7 +58,7 @@ function runGame() {
     screen = SCREEN_PLAY;
     sound.unlock();
     sound.whistleKickoff();
-    announce('Playing. Ember Foxes against Harbor Gulls, first half.');
+    announce('Playing. Alpine Wolves against Highland Rams, first half.');
   }
 
   function endHalf() {
@@ -75,14 +75,14 @@ function runGame() {
       screen = SCREEN_FULLTIME;
       sound.whistleFullTime();
       sound.setCrowdExcitement(0.5);
-      announce(`Full time. Ember Foxes ${match.score.foxes}, Harbor Gulls ${match.score.gulls}.`);
+      announce(`Full time. Alpine Wolves ${match.score.wolves}, Highland Rams ${match.score.rams}.`);
     }
   }
 
-  /** Pick the Foxes outfield player nearest the ball as the one you control. */
+  /** Pick the Wolves outfield player nearest the ball as the one you control. */
   function pickControlled() {
     const ball = match.ball;
-    const controlled = nearestPlayer(match, 'foxes', ball.x, ball.y, true);
+    const controlled = nearestPlayer(match, 'wolves', ball.x, ball.y, true);
     match.controlled = controlled;
     return controlled;
   }
@@ -125,7 +125,7 @@ function runGame() {
 
   function stepPlay(dt) {
     stepControlledPlayer(dt);
-    for (const player of teamPlayers(match, 'foxes')) {
+    for (const player of teamPlayers(match, 'wolves')) {
       if (player === match.controlled) continue;
       if (player.role === 'GK') {
         stepGoalkeeper(match, player, dt);
@@ -134,7 +134,7 @@ function runGame() {
         stepAiPlayer(match, player, dt);
       }
     }
-    for (const player of teamPlayers(match, 'gulls')) stepAiPlayer(match, player, dt);
+    for (const player of teamPlayers(match, 'rams')) stepAiPlayer(match, player, dt);
     let events = stepBall(match, dt);
     events |= resolveChallenges(match);
     if (events & EVENT_GOAL) {
@@ -161,7 +161,7 @@ function runGame() {
     stepCelebration(match, dt);
     match.phaseTimer -= dt;
     if (match.phaseTimer > 0) return;
-    const conceding = match.goalTeam === 'foxes' ? 'gulls' : 'foxes';
+    const conceding = match.goalTeam === 'wolves' ? 'rams' : 'wolves';
     if (match.half === 1 && match.clock >= HALF_SECONDS) endHalf();
     else if (match.half === 2 && match.clock >= HALF_SECONDS * 2) endHalf();
     else {
@@ -176,7 +176,7 @@ function runGame() {
     stepCelebration(match, dt);
     match.phaseTimer -= dt;
     if (match.phaseTimer <= 0) {
-      resetForKickoff(match, 'gulls');
+      resetForKickoff(match, 'rams');
       match.phase = 'play';
       screen = SCREEN_PLAY;
       sound.whistleKickoff();
@@ -194,8 +194,8 @@ function runGame() {
       // A quiet demo behind the title: both teams play, goals reset the scene.
       const events = stepAllAi(match, STEP);
       if (events & EVENT_GOAL) {
-        resetForKickoff(match, 'foxes');
-        match.score = { foxes: 0, gulls: 0 };
+        resetForKickoff(match, 'wolves');
+        match.score = { wolves: 0, rams: 0 };
         match.scorers.length = 0;
         match.phase = 'title';
       }
@@ -244,7 +244,7 @@ function runGame() {
     }
   });
 
-  announce('Midnight Derby. Press Enter or click to kick off.');
+  announce('First Snow. Press Enter or click to kick off.');
   requestAnimationFrame(frame);
 }
 

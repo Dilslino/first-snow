@@ -1,4 +1,4 @@
-// Midnight Derby — the match state: two 5-a-side teams, the ball, the score,
+// First Snow — the match state: two 5-a-side teams, the ball, the score,
 // the clock and the celebration. Pure data and placement; no drawing, no input.
 
 import { BALL, GOAL_CELEBRATION_SECONDS, HALF_SECONDS, PITCH, PLAYER, TEAMS, clamp, createSeededRandom } from './config.js';
@@ -14,7 +14,7 @@ export function createPlayer(teamKey, spec, x, y) {
     y,
     vx: 0,
     vy: 0,
-    facing: teamKey === 'foxes' ? 0 : Math.PI,
+    facing: teamKey === 'wolves' ? 0 : Math.PI,
     stamina: 100,
     homeX: x,
     homeY: y,
@@ -63,8 +63,8 @@ export function createMatch(seed) {
   const match = {
     seed,
     random,
-    foxes: buildTeam('foxes', true),
-    gulls: buildTeam('gulls', false),
+    wolves: buildTeam('wolves', true),
+    rams: buildTeam('rams', false),
     ball: {
       x: PITCH.x + PITCH.width / 2,
       y: PITCH.y + PITCH.height / 2,
@@ -73,22 +73,22 @@ export function createMatch(seed) {
       vy: 0,
       vz: 0,
       holder: null,
-      lastTouch: 'foxes',
+      lastTouch: 'wolves',
       lastTouchPlayer: null,
       lastKickAt: -10,
       trail: [],
     },
-    score: { foxes: 0, gulls: 0 },
+    score: { wolves: 0, rams: 0 },
     clock: 0,
     half: 1,
     phase: 'title',
     phaseTimer: 0,
-    kickoffTeam: 'foxes',
+    kickoffTeam: 'wolves',
     controlled: null,
     goalScorer: null,
     goalTeam: null,
     scorers: [],
-    ticker: 'Welcome to Lantern Park under the lights.',
+    ticker: 'Welcome to Snowline Bowl in the falling snow.',
     tickerTimer: 0,
     confetti: [],
     shake: 0,
@@ -100,20 +100,20 @@ export function createMatch(seed) {
     throwInPoint: null,
     stats: { passes: 0, shots: 0, tackles: 0 },
   };
-  resetForKickoff(match, 'foxes');
+  resetForKickoff(match, 'wolves');
   return match;
 }
 
 export function allPlayers(match) {
-  return [...match.foxes, ...match.gulls];
+  return [...match.wolves, ...match.rams];
 }
 
 export function teamPlayers(match, teamKey) {
-  return teamKey === 'foxes' ? match.foxes : match.gulls;
+  return teamKey === 'wolves' ? match.wolves : match.rams;
 }
 
 export function opponentOf(teamKey) {
-  return teamKey === 'foxes' ? 'gulls' : 'foxes';
+  return teamKey === 'wolves' ? 'rams' : 'wolves';
 }
 
 export function goalkeeperOf(match, teamKey) {
@@ -123,10 +123,10 @@ export function goalkeeperOf(match, teamKey) {
 /** Place both teams for a kickoff and give the ball to the kicking team's forward. */
 export function resetForKickoff(match, kickingTeam) {
   match.kickoffTeam = kickingTeam;
-  const foxesSpots = kickoffSpots('foxes', true);
-  const gullsSpots = kickoffSpots('gulls', false);
-  placeTeam(match.foxes, foxesSpots);
-  placeTeam(match.gulls, gullsSpots);
+  const wolvesSpots = kickoffSpots('wolves', true);
+  const ramsSpots = kickoffSpots('rams', false);
+  placeTeam(match.wolves, wolvesSpots);
+  placeTeam(match.rams, ramsSpots);
   const ball = match.ball;
   ball.x = PITCH.x + PITCH.width / 2;
   ball.y = PITCH.y + PITCH.height / 2;
@@ -209,7 +209,7 @@ export function registerGoal(match, scoringTeam, scorer) {
   const minute = Math.min(90, Math.floor((match.clock / (HALF_SECONDS * 2)) * 90) + 1);
   match.scorers.push({ team: scoringTeam, name: scorer ? scorer.name : 'Unknown', minute });
   match.ticker = scorer
-    ? `${scorer.name} scores for ${TEAMS[scoringTeam].name}! ${minute}' — Lantern Park erupts!`
+    ? `${scorer.name} scores for ${TEAMS[scoringTeam].name}! ${minute}' — Snowline Bowl erupts!`
     : `${TEAMS[scoringTeam].name} score! ${minute}'`;
   match.tickerTimer = 6;
   match.confetti.length = 0;

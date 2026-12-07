@@ -1,4 +1,4 @@
-// Midnight Derby — ball physics: rolling and flying, friction, post bounces,
+// First Snow — ball physics: rolling and flying, friction, post bounces,
 // goal detection, throw-ins and goal kicks, plus passing, shooting and tackling.
 // The ball is either loose (physics owns it) or held by a player (it dribbles).
 
@@ -82,11 +82,11 @@ export function stepBall(match, dt) {
 
   // Goals: the ball must cross the line inside the mouth and under the bar.
   if (ball.x - BALL.radius <= PITCH.x && ball.y > PITCH.goalMouthTop && ball.y < PITCH.goalMouthBottom && ball.z < PITCH.crossbarZ) {
-    registerGoal(match, 'gulls', ball.lastTouchPlayer);
+    registerGoal(match, 'rams', ball.lastTouchPlayer);
     return EVENT_GOAL;
   }
   if (ball.x + BALL.radius >= PITCH.x + PITCH.width && ball.y > PITCH.goalMouthTop && ball.y < PITCH.goalMouthBottom && ball.z < PITCH.crossbarZ) {
-    registerGoal(match, 'foxes', ball.lastTouchPlayer);
+    registerGoal(match, 'wolves', ball.lastTouchPlayer);
     return EVENT_GOAL;
   }
 
@@ -113,16 +113,16 @@ function startThrowIn(match) {
   match.throwInTeam = opponentOf(ball.lastTouch);
   match.throwInPoint = { x: ball.x, y: ball.y };
   match.phaseTimer = 0.8;
-  match.ticker = `Throw-in — ${match.throwInTeam === 'foxes' ? 'Ember Foxes' : 'Harbor Gulls'} ball.`;
+  match.ticker = `Throw-in — ${match.throwInTeam === 'wolves' ? 'Alpine Wolves' : 'Highland Rams'} ball.`;
   match.tickerTimer = 3;
 }
 
 function startGoalKick(match) {
   const ball = match.ball;
-  const defending = ball.x < PITCH.x + PITCH.width / 2 ? 'foxes' : 'gulls';
+  const defending = ball.x < PITCH.x + PITCH.width / 2 ? 'wolves' : 'rams';
   match.goalKickTeam = defending;
   match.phaseTimer = 0.8;
-  match.ticker = `Goal kick — ${defending === 'foxes' ? 'Ember Foxes' : 'Harbor Gulls'} restart.`;
+  match.ticker = `Goal kick — ${defending === 'wolves' ? 'Alpine Wolves' : 'Highland Rams'} restart.`;
   match.tickerTimer = 3;
   ball.vx = 0;
   ball.vy = 0;
@@ -146,7 +146,7 @@ export function completeRestart(match) {
   if (match.goalKickTeam) {
     const keeper = goalkeeperOf(match, match.goalKickTeam);
     if (keeper) {
-      keeper.x = PITCH.x + (match.goalKickTeam === 'foxes' ? 90 : PITCH.width - 90);
+      keeper.x = PITCH.x + (match.goalKickTeam === 'wolves' ? 90 : PITCH.width - 90);
       keeper.y = PITCH.y + PITCH.height / 2;
       giveBall(match, keeper);
     }
@@ -223,7 +223,7 @@ function nearestOpponentDistance(match, player) {
 /** Shoot at the opponents' goal: aim for the far corner from the keeper, with
  *  just enough lift to rise over a defender and dip under the bar on arrival. */
 export function shootBall(match, shooter, power) {
-  const attackRight = shooter.team === 'foxes';
+  const attackRight = shooter.team === 'wolves';
   const goalX = attackRight ? PITCH.x + PITCH.width : PITCH.x;
   const keeper = goalkeeperOf(match, opponentOf(shooter.team));
   const centerY = PITCH.y + PITCH.height / 2;
@@ -250,7 +250,7 @@ export function resolveChallenges(match) {
         match.stats.tackles += 1;
         if (match.random() < 0.55) {
           giveBall(match, defender);
-          match.ticker = `${defender.name} wins it back for ${defender.team === 'foxes' ? 'the Foxes' : 'the Gulls'}!`;
+          match.ticker = `${defender.name} wins it back for ${defender.team === 'wolves' ? 'the Wolves' : 'the Rams'}!`;
           match.tickerTimer = 2.5;
         } else {
           // A poke, not a steal: the ball squirts loose and the scramble is on.

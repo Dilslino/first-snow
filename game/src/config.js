@@ -1,4 +1,4 @@
-// Midnight Derby — every tuning number, colour and team fact in one place.
+// First Snow — every tuning number, colour and team fact in one place.
 // The playfield is a fixed 1280x720 logical area; the renderer scales it to the
 // window, so no rule below depends on the screen size.
 
@@ -47,13 +47,13 @@ export const PLAYER = {
 };
 
 export const TEAMS = {
-  foxes: {
-    key: 'foxes',
-    name: 'Ember Foxes',
-    short: 'FOX',
-    shirt: '#ff7a1a',
-    trim: '#7a1f00',
-    shorts: '#3a1503',
+  wolves: {
+    key: 'wolves',
+    name: 'Alpine Wolves',
+    short: 'WOL',
+    shirt: '#4a90d9',
+    trim: '#f4f8ff',
+    shorts: '#1d3a5f',
     attackRight: true,
     players: [
       { number: 1, name: 'Bram', role: 'GK' },
@@ -63,13 +63,13 @@ export const TEAMS = {
       { number: 9, name: 'Ash', role: 'FW' },
     ],
   },
-  gulls: {
-    key: 'gulls',
-    name: 'Harbor Gulls',
-    short: 'GUL',
-    shirt: '#17b6a4',
-    trim: '#f2f7f5',
-    shorts: '#0b3f3a',
+  rams: {
+    key: 'rams',
+    name: 'Highland Rams',
+    short: 'RAM',
+    shirt: '#7a1f2b',
+    trim: '#f2e6c9',
+    shorts: '#2b0f14',
     attackRight: false,
     players: [
       { number: 1, name: 'Marlow', role: 'GK' },
@@ -81,22 +81,22 @@ export const TEAMS = {
   },
 };
 
-export const STADIUM = 'Lantern Park';
+export const STADIUM = 'Snowline Bowl';
 
 export const PALETTE = {
-  night: '#0a1220',
-  standTop: '#131c2e',
-  standBottom: '#101827',
-  grassA: '#2e7d32',
-  grassB: '#2a7030',
-  line: '#eef7ee',
+  night: '#1a2436',
+  standTop: '#232f45',
+  standBottom: '#1c2739',
+  grassA: '#edf1f6',
+  grassB: '#e2e9f2',
+  line: '#1d3a5f',
   board: '#0d1526',
   boardEdge: '#2b3a55',
   text: '#f4f7f2',
   muted: '#9fb2c8',
   gold: '#f2c94c',
-  foxes: '#ff7a1a',
-  gulls: '#17b6a4',
+  wolves: '#4a90d9',
+  rams: '#7a1f2b',
 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

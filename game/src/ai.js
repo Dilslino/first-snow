@@ -1,4 +1,4 @@
-// Midnight Derby — the brains: teammates opening space, opponents pressing and
+// First Snow — the brains: teammates opening space, opponents pressing and
 // marking, goalkeepers holding their line and diving at hard shots, plus the
 // autopilot that steers scripted attacks for the deterministic screenshots.
 
@@ -9,7 +9,7 @@ import { movePlayer, passBall, resolveChallenges, shootBall, stepBall } from './
 /** Where a player stands when their team has the ball: anchor shifted toward play. */
 function supportSpot(match, player) {
   const ball = match.ball;
-  const attackRight = player.team === 'foxes';
+  const attackRight = player.team === 'wolves';
   const sign = attackRight ? 1 : -1;
   const shift = clamp((ball.x - (PITCH.x + PITCH.width / 2)) / (PITCH.width / 2), -1, 1) * 130;
   let x = player.homeX + shift * 0.7;
@@ -22,7 +22,7 @@ function supportSpot(match, player) {
 /** Where a player stands when the opponents have the ball: goal-side and compact. */
 function defensiveSpot(match, player) {
   const ball = match.ball;
-  const ownGoalX = player.team === 'foxes' ? PITCH.x : PITCH.x + PITCH.width;
+  const ownGoalX = player.team === 'wolves' ? PITCH.x : PITCH.x + PITCH.width;
   const t = clamp(Math.abs(ball.x - ownGoalX) / PITCH.width, 0, 1);
   const x = player.homeX + (ownGoalX - player.homeX) * (1 - t) * 0.45;
   const y = player.homeY + (ball.y - player.homeY) * 0.3;
@@ -49,8 +49,8 @@ function steerToward(player, targetX, targetY, topSpeed, dt) {
 /** The keeper's line: a step off the goal line, tracking the ball's height. */
 function keeperSpot(match, keeper) {
   const ball = match.ball;
-  const ownGoalX = keeper.team === 'foxes' ? PITCH.x : PITCH.x + PITCH.width;
-  const out = keeper.team === 'foxes' ? 34 : -34;
+  const ownGoalX = keeper.team === 'wolves' ? PITCH.x : PITCH.x + PITCH.width;
+  const out = keeper.team === 'wolves' ? 34 : -34;
   const y = clamp(ball.y, PITCH.goalMouthTop + 12, PITCH.goalMouthBottom - 12);
   return { x: ownGoalX + out, y };
 }
@@ -73,7 +73,7 @@ export function stepAiPlayer(match, player, dt) {
 
   if (ball.holder === player) {
     // Dribble at the goal, swerving away from the nearest defender.
-    const attackRight = player.team === 'foxes';
+    const attackRight = player.team === 'wolves';
     const goalX = attackRight ? PITCH.x + PITCH.width : PITCH.x;
     const goalY = PITCH.y + PITCH.height / 2;
     let aimY = goalY + (player.y < goalY ? -40 : 40);
@@ -128,7 +128,7 @@ export function stepGoalkeeper(match, keeper, dt) {
     keeper.holdTime += dt;
     if (keeper.holdTime > 1.1) {
       keeper.holdTime = 0;
-      const attackRight = keeper.team === 'foxes';
+      const attackRight = keeper.team === 'wolves';
       const upfieldX = attackRight ? PITCH.x + PITCH.width * 0.75 : PITCH.x + PITCH.width * 0.25;
       passBall(match, keeper, upfieldX, PITCH.y + PITCH.height / 2);
     } else {
@@ -138,15 +138,15 @@ export function stepGoalkeeper(match, keeper, dt) {
   }
   keeper.holdTime = 0;
   const ballSpeed = Math.hypot(ball.vx, ball.vy);
-  const ownGoalX = keeper.team === 'foxes' ? PITCH.x : PITCH.x + PITCH.width;
-  const comingAtUs = ballSpeed > 480 && ((keeper.team === 'foxes' && ball.vx < 0) || (keeper.team === 'gulls' && ball.vx > 0));
+  const ownGoalX = keeper.team === 'wolves' ? PITCH.x : PITCH.x + PITCH.width;
+  const comingAtUs = ballSpeed > 480 && ((keeper.team === 'wolves' && ball.vx < 0) || (keeper.team === 'rams' && ball.vx > 0));
   const nearGoal = Math.abs(ball.x - ownGoalX) < 420;
   if (comingAtUs && nearGoal && !ball.holder) {
     // Dive: an explosive burst straight at the ball's line, not a jog —
     // a keeper starting from rest cannot accelerate into a close-range shot.
     const timeToLine = Math.abs(ball.x - ownGoalX) / Math.max(1, Math.abs(ball.vx));
     const interceptY = clamp(ball.y + ball.vy * timeToLine, PITCH.goalMouthTop, PITCH.goalMouthBottom);
-    const targetX = ownGoalX + (keeper.team === 'foxes' ? 8 : -8);
+    const targetX = ownGoalX + (keeper.team === 'wolves' ? 8 : -8);
     const dx = targetX - keeper.x;
     const dy = interceptY - keeper.y;
     const length = Math.hypot(dx, dy) || 1;
@@ -160,14 +160,14 @@ export function stepGoalkeeper(match, keeper, dt) {
 }
 
 /**
- * One scripted-attack step for the screenshot scenes: the Foxes push right with
- * simple rules (carry, pass when pressed, shoot in range) while the Gulls defend
+ * One scripted-attack step for the screenshot scenes: the Wolves push right with
+ * simple rules (carry, pass when pressed, shoot in range) while the Rams defend
  * with the normal AI. Returns the physics events of the step.
  */
 export function autopilotStep(match, dt) {
   const ball = match.ball;
   // The user side is steered by the same carrier logic as the AI, but always on.
-  for (const player of match.foxes) {
+  for (const player of match.wolves) {
     if (player.role === 'GK') {
       stepGoalkeeper(match, player, dt);
       movePlayer(player, dt);
@@ -182,7 +182,7 @@ export function autopilotStep(match, dt) {
       movePlayer(player, dt);
       continue;
     }
-    if (ball.holder && ball.holder.team === 'foxes') {
+    if (ball.holder && ball.holder.team === 'wolves') {
       const spot = supportSpot(match, player);
       steerToward(player, spot.x, spot.y, playerTopSpeed(player, false), dt);
       movePlayer(player, dt);
@@ -190,7 +190,7 @@ export function autopilotStep(match, dt) {
     }
     stepAiPlayer(match, player, dt);
   }
-  for (const player of match.gulls) stepAiPlayer(match, player, dt);
+  for (const player of match.rams) stepAiPlayer(match, player, dt);
   let events = stepBall(match, dt);
   events |= resolveChallenges(match);
   return events;

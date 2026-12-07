@@ -1,4 +1,4 @@
-// Midnight Derby — the deterministic screenshot scenes behind
+// First Snow — the deterministic screenshot scenes behind
 // ?shot=start|play|goal|end. Each one plays the real rules forward from a fresh
 // match for a fixed script, steered by the autopilot, so the frame is what a
 // real game looks like and the same seed always gives the same frame.
@@ -52,25 +52,25 @@ export function stageShot(name, match) {
 }
 
 function stageStartShot(match) {
-  resetForKickoff(match, 'foxes');
+  resetForKickoff(match, 'wolves');
   match.phase = 'play';
   match.clock = 0;
   match.half = 1;
-  match.ticker = 'Kick-off at Lantern Park — Ember Foxes get us under way.';
+  match.ticker = 'Kick-off at Snowline Bowl — Alpine Wolves get us under way.';
   match.tickerTimer = 10;
   match.time = 0.5;
   return { screen: SCREEN_PLAY };
 }
 
 function stagePlayShot(match) {
-  resetForKickoff(match, 'foxes');
+  resetForKickoff(match, 'wolves');
   match.phase = 'play';
   match.clock = 34;
   match.half = 1;
-  match.ticker = 'Wren carries it forward — the Foxes are building an attack.';
+  match.ticker = 'Wren carries it forward — the Wolves are building an attack.';
   match.tickerTimer = 10;
-  // Open play in one-second chunks, Foxes pushing right. Stop as soon as the
-  // ball is alive in midfield with the Foxes on it; if a goal sneaks in,
+  // Open play in one-second chunks, Wolves pushing right. Stop as soon as the
+  // ball is alive in midfield with the Wolves on it; if a goal sneaks in,
   // restart from kickoff and keep playing. If play stalls deep in either
   // third, reset the attack so the frame stays a midfield move.
   let played = 0;
@@ -80,8 +80,8 @@ function stagePlayShot(match) {
       const events = stepOpenPlay(match, STEP, true);
       match.time += STEP;
       if (events & EVENT_GOAL) {
-        resetForKickoff(match, match.goalTeam === 'foxes' ? 'gulls' : 'foxes');
-        match.score = { foxes: 0, gulls: 0 };
+        resetForKickoff(match, match.goalTeam === 'wolves' ? 'rams' : 'wolves');
+        match.score = { wolves: 0, rams: 0 };
         match.scorers.length = 0;
         match.phase = 'play';
       }
@@ -89,24 +89,24 @@ function stagePlayShot(match) {
     played += 1;
     const ball = match.ball;
     const midfield = ball.x > 380 && ball.x < 920;
-    const foxesBall = ball.holder && ball.holder.team === 'foxes';
+    const wolvesBall = ball.holder && ball.holder.team === 'wolves';
     const looseMoving = !ball.holder && Math.hypot(ball.vx, ball.vy) > 120;
-    goodFrame = midfield && (foxesBall || looseMoving);
+    goodFrame = midfield && (wolvesBall || looseMoving);
   }
   if (!goodFrame) {
     // Fall back to a staged midfield move through the same state the game
     // itself uses: Wren carrying the ball, support runners around her.
-    resetForKickoff(match, 'foxes');
+    resetForKickoff(match, 'wolves');
     match.phase = 'play';
-    const carrier = teamPlayers(match, 'foxes').find((player) => player.role === 'MF');
+    const carrier = teamPlayers(match, 'wolves').find((player) => player.role === 'MF');
     carrier.x = 700;
     carrier.y = 380;
     carrier.facing = 0;
     giveBall(match, carrier);
-    const winger = teamPlayers(match, 'foxes').find((player) => player.role === 'FW');
+    const winger = teamPlayers(match, 'wolves').find((player) => player.role === 'FW');
     winger.x = 860;
     winger.y = 300;
-    const presser = teamPlayers(match, 'gulls').find((player) => player.role === 'MF');
+    const presser = teamPlayers(match, 'rams').find((player) => player.role === 'MF');
     presser.x = 770;
     presser.y = 420;
   }
@@ -115,16 +115,16 @@ function stagePlayShot(match) {
 }
 
 function stageGoalShot(match) {
-  resetForKickoff(match, 'foxes');
+  resetForKickoff(match, 'wolves');
   match.phase = 'play';
   match.clock = 41;
   match.half = 1;
-  match.score = { foxes: 0, gulls: 0 };
+  match.score = { wolves: 0, rams: 0 };
   match.scorers.length = 0;
   // Script the finish: Ash with the ball on the edge of the area, the keeper
   // drawn to the wrong side, a rising shot for the far corner.
-  const shooter = teamPlayers(match, 'foxes').find((player) => player.role === 'FW');
-  const keeper = teamPlayers(match, 'gulls').find((player) => player.role === 'GK');
+  const shooter = teamPlayers(match, 'wolves').find((player) => player.role === 'FW');
+  const keeper = teamPlayers(match, 'rams').find((player) => player.role === 'GK');
   shooter.x = 1005;
   shooter.y = 380;
   shooter.facing = 0;
@@ -154,7 +154,7 @@ function stageGoalShot(match) {
     ball.vz = 0;
     ball.lastTouchPlayer = shooter;
     stepBall(match, STEP);
-    if (match.phase !== 'goal') registerGoal(match, 'foxes', shooter);
+    if (match.phase !== 'goal') registerGoal(match, 'wolves', shooter);
   }
   // Let the celebration bloom for half a second so confetti and the crowd read.
   match.phase = 'goal';
@@ -166,20 +166,20 @@ function stageGoalShot(match) {
     stepCelebration(match, STEP);
     match.time += STEP;
   }
-  match.ticker = `${shooter.name} scores for Ember Foxes! ${clockMinute(match.clock)}' — Lantern Park erupts!`;
+  match.ticker = `${shooter.name} scores for Alpine Wolves! ${clockMinute(match.clock)}' — Snowline Bowl erupts!`;
   match.tickerTimer = 10;
   return { screen: SCREEN_GOAL };
 }
 
 function stageEndShot(match) {
-  resetForKickoff(match, 'foxes');
+  resetForKickoff(match, 'wolves');
   match.phase = 'play';
   match.clock = 0;
   match.half = 1;
-  match.score = { foxes: 0, gulls: 0 };
+  match.score = { wolves: 0, rams: 0 };
   match.scorers.length = 0;
-  // Play the whole match at full speed: two 60-second halves, Foxes pushing
-  // with the autopilot, the Gulls defending with the normal AI.
+  // Play the whole match at full speed: two 60-second halves, Wolves pushing
+  // with the autopilot, the Rams defending with the normal AI.
   let guard = 0;
   while (match.half <= 2 && guard < 40000) {
     guard += 1;
@@ -187,7 +187,7 @@ function stageEndShot(match) {
     match.time += STEP;
     if (match.clock >= HALF_SECONDS * 2) break;
     if (events & EVENT_GOAL) {
-      const conceding = match.goalTeam === 'foxes' ? 'gulls' : 'foxes';
+      const conceding = match.goalTeam === 'wolves' ? 'rams' : 'wolves';
       for (let i = 0; i < GOAL_CELEBRATION_SECONDS / STEP; i += 1) {
         stepCelebration(match, STEP);
         match.time += STEP;
@@ -195,7 +195,7 @@ function stageEndShot(match) {
       if (match.clock >= HALFTIME_SECONDS * 2) break;
       if (match.half === 1 && match.clock >= HALFTIME_SECONDS) {
         match.half = 2;
-        resetForKickoff(match, 'gulls');
+        resetForKickoff(match, 'rams');
         match.phase = 'play';
         continue;
       }
@@ -205,7 +205,7 @@ function stageEndShot(match) {
     }
     if (match.half === 1 && match.clock >= HALFTIME_SECONDS) {
       match.half = 2;
-      resetForKickoff(match, 'gulls');
+      resetForKickoff(match, 'rams');
       match.phase = 'play';
     }
   }
@@ -213,7 +213,7 @@ function stageEndShot(match) {
   match.half = 2;
   match.phase = 'fulltime';
   match.phaseTimer = 0;
-  match.ticker = 'Full time at Lantern Park.';
+  match.ticker = 'Full time at Snowline Bowl.';
   match.tickerTimer = 10;
   match.confetti.length = 0;
   match.crowdJump = 0;
