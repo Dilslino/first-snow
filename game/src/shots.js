@@ -3,9 +3,9 @@
 // match for a fixed script, steered by the autopilot, so the frame is what a
 // real game looks like and the same seed always gives the same frame.
 
-import { GOAL_CELEBRATION_SECONDS, HALFTIME_SECONDS, PITCH, STEP } from './config.js';
+import { GOAL_CELEBRATION_SECONDS, HALFTIME_SECONDS, HALF_SECONDS, PITCH, STEP, clockMinute } from './config.js';
 import { createMatch, registerGoal, resetForKickoff, teamPlayers } from './players.js';
-import { EVENT_GOAL, giveBall, shootBall, stepBall } from './physics.js';
+import { EVENT_GOAL, completeRestart, giveBall, shootBall, stepBall } from './physics.js';
 import { autopilotStep, stepAllAi } from './ai.js';
 import { SCREEN_FULLTIME, SCREEN_GOAL, SCREEN_PLAY } from './render.js';
 
@@ -32,6 +32,10 @@ function stepOpenPlay(match, dt, useAutopilot) {
   if (useAutopilot) events = autopilotStep(match, dt);
   else events = stepAllAi(match, dt);
   match.clock += dt;
+  if (match.throwInTeam || match.goalKickTeam) {
+    match.phaseTimer -= dt;
+    if (match.phaseTimer <= 0) completeRestart(match);
+  }
   stepCelebration(match, dt);
   return events;
 }
@@ -65,25 +69,46 @@ function stagePlayShot(match) {
   match.half = 1;
   match.ticker = 'Wren carries it forward — the Foxes are building an attack.';
   match.tickerTimer = 10;
-  // Seven seconds of open play, Foxes pushing right. If a goal sneaks in,
-  // restart from kickoff and keep playing so the frame stays midfield action.
-  let remaining = 7;
-  while (remaining > 0) {
-    const events = stepOpenPlay(match, STEP, true);
-    remaining -= STEP;
-    match.time += STEP;
-    if (events & EVENT_GOAL) {
-      resetForKickoff(match, match.goalTeam === 'foxes' ? 'gulls' : 'foxes');
-      match.score = { foxes: 0, gulls: 0 };
-      match.scorers.length = 0;
-      match.phase = 'play';
+  // Open play in one-second chunks, Foxes pushing right. Stop as soon as the
+  // ball is alive in midfield with the Foxes on it; if a goal sneaks in,
+  // restart from kickoff and keep playing. If play stalls deep in either
+  // third, reset the attack so the frame stays a midfield move.
+  let played = 0;
+  let goodFrame = false;
+  while (played < 14 && !goodFrame) {
+    for (let i = 0; i < 1 / STEP; i += 1) {
+      const events = stepOpenPlay(match, STEP, true);
+      match.time += STEP;
+      if (events & EVENT_GOAL) {
+        resetForKickoff(match, match.goalTeam === 'foxes' ? 'gulls' : 'foxes');
+        match.score = { foxes: 0, gulls: 0 };
+        match.scorers.length = 0;
+        match.phase = 'play';
+      }
     }
+    played += 1;
+    const ball = match.ball;
+    const midfield = ball.x > 380 && ball.x < 920;
+    const foxesBall = ball.holder && ball.holder.team === 'foxes';
+    const looseMoving = !ball.holder && Math.hypot(ball.vx, ball.vy) > 120;
+    goodFrame = midfield && (foxesBall || looseMoving);
   }
-  // Make sure the ball is alive in midfield for the frame: if play stalled
-  // (a throw-in pause or a dead ball), nudge the carrier forward.
-  const ball = match.ball;
-  if (ball.holder && ball.holder.team === 'foxes') {
-    ball.holder.x = Math.min(ball.holder.x, PITCH.x + PITCH.width * 0.62);
+  if (!goodFrame) {
+    // Fall back to a staged midfield move through the same state the game
+    // itself uses: Wren carrying the ball, support runners around her.
+    resetForKickoff(match, 'foxes');
+    match.phase = 'play';
+    const carrier = teamPlayers(match, 'foxes').find((player) => player.role === 'MF');
+    carrier.x = 700;
+    carrier.y = 380;
+    carrier.facing = 0;
+    giveBall(match, carrier);
+    const winger = teamPlayers(match, 'foxes').find((player) => player.role === 'FW');
+    winger.x = 860;
+    winger.y = 300;
+    const presser = teamPlayers(match, 'gulls').find((player) => player.role === 'MF');
+    presser.x = 770;
+    presser.y = 420;
   }
   match.time = 7.5;
   return { screen: SCREEN_PLAY };
@@ -141,7 +166,7 @@ function stageGoalShot(match) {
     stepCelebration(match, STEP);
     match.time += STEP;
   }
-  match.ticker = `${shooter.name} scores for Ember Foxes! 28' — Lantern Park erupts!`;
+  match.ticker = `${shooter.name} scores for Ember Foxes! ${clockMinute(match.clock)}' — Lantern Park erupts!`;
   match.tickerTimer = 10;
   return { screen: SCREEN_GOAL };
 }
@@ -184,7 +209,7 @@ function stageEndShot(match) {
       match.phase = 'play';
     }
   }
-  match.clock = HALFTIME_SECONDS * 2;
+  match.clock = HALF_SECONDS * 2;
   match.half = 2;
   match.phase = 'fulltime';
   match.phaseTimer = 0;

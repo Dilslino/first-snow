@@ -81,9 +81,9 @@ export function stepAiPlayer(match, player, dt) {
     if (presser && distance(presser.x, presser.y, player.x, player.y) < 70) {
       aimY = player.y + (player.y < goalY ? -90 : 90);
     }
-    steerToward(player, goalX, aimY, topSpeed, dt);
     const goalDistance = distance(player.x, player.y, goalX, goalY);
-    if (goalDistance < 330 && match.random() < dt * 1.4) {
+    steerToward(player, goalX, aimY, playerTopSpeed(player, goalDistance > 150), dt);
+    if (goalDistance < 300 && match.random() < dt * 1.2) {
       shootBall(match, player, 0.5 + match.random() * 0.5);
     } else if (presser && distance(presser.x, presser.y, player.x, player.y) < 46 && match.random() < dt * 2.2) {
       passBall(match, player, goalX, goalY);
@@ -122,15 +122,36 @@ export function stepAiPlayer(match, player, dt) {
 export function stepGoalkeeper(match, keeper, dt) {
   const ball = match.ball;
   const spot = keeperSpot(match, keeper);
+  if (ball.holder === keeper) {
+    // A keeper with the ball must distribute: hold it a beat, then pick out
+    // a teammate upfield instead of standing on it forever.
+    keeper.holdTime += dt;
+    if (keeper.holdTime > 1.1) {
+      keeper.holdTime = 0;
+      const attackRight = keeper.team === 'foxes';
+      const upfieldX = attackRight ? PITCH.x + PITCH.width * 0.75 : PITCH.x + PITCH.width * 0.25;
+      passBall(match, keeper, upfieldX, PITCH.y + PITCH.height / 2);
+    } else {
+      steerToward(keeper, spot.x, spot.y, playerTopSpeed(keeper, false) * 0.5, dt);
+    }
+    return;
+  }
+  keeper.holdTime = 0;
   const ballSpeed = Math.hypot(ball.vx, ball.vy);
   const ownGoalX = keeper.team === 'foxes' ? PITCH.x : PITCH.x + PITCH.width;
   const comingAtUs = ballSpeed > 480 && ((keeper.team === 'foxes' && ball.vx < 0) || (keeper.team === 'gulls' && ball.vx > 0));
   const nearGoal = Math.abs(ball.x - ownGoalX) < 420;
   if (comingAtUs && nearGoal && !ball.holder) {
-    // Dive: sprint at the ball's line, not at where it is now.
+    // Dive: an explosive burst straight at the ball's line, not a jog —
+    // a keeper starting from rest cannot accelerate into a close-range shot.
     const timeToLine = Math.abs(ball.x - ownGoalX) / Math.max(1, Math.abs(ball.vx));
     const interceptY = clamp(ball.y + ball.vy * timeToLine, PITCH.goalMouthTop, PITCH.goalMouthBottom);
-    steerToward(keeper, ownGoalX + (keeper.team === 'foxes' ? 8 : -8), interceptY, PLAYER.sprintSpeed, dt);
+    const targetX = ownGoalX + (keeper.team === 'foxes' ? 8 : -8);
+    const dx = targetX - keeper.x;
+    const dy = interceptY - keeper.y;
+    const length = Math.hypot(dx, dy) || 1;
+    keeper.vx = (dx / length) * 380;
+    keeper.vy = (dy / length) * 380;
   } else if (ball.holder && ball.holder.team === keeper.team) {
     steerToward(keeper, spot.x, spot.y, playerTopSpeed(keeper, false) * 0.6, dt);
   } else {
@@ -155,9 +176,9 @@ export function autopilotStep(match, dt) {
     if (ball.holder === player) {
       const goalX = PITCH.x + PITCH.width;
       const goalY = PITCH.y + PITCH.height / 2;
-      steerToward(player, goalX, goalY + (player.y < goalY ? -30 : 30), playerTopSpeed(player, true), dt);
       const goalDistance = distance(player.x, player.y, goalX, goalY);
-      if (goalDistance < 300) shootBall(match, player, 0.85);
+      steerToward(player, goalX, goalY + (player.y < goalY ? -30 : 30), playerTopSpeed(player, goalDistance > 150), dt);
+      if (goalDistance < 300 && match.random() < dt * 1.2) shootBall(match, player, 0.85);
       movePlayer(player, dt);
       continue;
     }

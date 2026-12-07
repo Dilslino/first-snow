@@ -36,11 +36,15 @@ export function stepBall(match, dt) {
     return EVENT_NONE;
   }
 
+  // While a restart is pending the ball is dead: it does not move and it
+  // cannot re-trigger the restart every step (that would reset its timer).
+  if (match.throwInTeam || match.goalKickTeam) return EVENT_NONE;
+
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
-  ball.z += ball.vz * dt;
-  if (ball.z > 0) {
+  if (ball.z > 0 || ball.vz !== 0) {
     ball.vz -= 950 * dt;
+    ball.z += ball.vz * dt;
     if (ball.z <= 0) {
       ball.z = 0;
       ball.vz = Math.abs(ball.vz) > 60 ? -ball.vz * 0.45 : 0;
@@ -177,6 +181,7 @@ export function kickBall(match, fromPlayer, targetX, targetY, speed, lift) {
   ball.vz = lift;
   ball.lastTouch = fromPlayer.team;
   ball.lastTouchPlayer = fromPlayer;
+  ball.lastKickAt = match.time;
   ball.trail.length = 0;
   return EVENT_KICK;
 }
@@ -215,12 +220,14 @@ function nearestOpponentDistance(match, player) {
   return best;
 }
 
-/** Shoot at the opponents' goal: aim for the far corner, with just enough lift
- *  to rise over a defender and dip under the bar by the time it arrives. */
+/** Shoot at the opponents' goal: aim for the far corner from the keeper, with
+ *  just enough lift to rise over a defender and dip under the bar on arrival. */
 export function shootBall(match, shooter, power) {
   const attackRight = shooter.team === 'foxes';
   const goalX = attackRight ? PITCH.x + PITCH.width : PITCH.x;
-  const cornerY = match.random() < 0.5 ? PITCH.goalMouthTop + 26 : PITCH.goalMouthBottom - 26;
+  const keeper = goalkeeperOf(match, opponentOf(shooter.team));
+  const centerY = PITCH.y + PITCH.height / 2;
+  const cornerY = keeper && keeper.y > centerY ? PITCH.goalMouthTop + 26 : PITCH.goalMouthBottom - 26;
   const speed = BALL.shootSpeed * (0.55 + power * 0.55);
   const flightDistance = distance(shooter.x, shooter.y, goalX, cornerY);
   const flightTime = Math.max(0.08, flightDistance / speed);
@@ -241,9 +248,19 @@ export function resolveChallenges(match) {
       if (distance(defender.x, defender.y, ball.x, ball.y) < PLAYER.tackleRange) {
         defender.tackleCooldown = 0.9;
         match.stats.tackles += 1;
-        giveBall(match, defender);
-        match.ticker = `${defender.name} wins it back for ${defender.team === 'foxes' ? 'the Foxes' : 'the Gulls'}!`;
-        match.tickerTimer = 2.5;
+        if (match.random() < 0.55) {
+          giveBall(match, defender);
+          match.ticker = `${defender.name} wins it back for ${defender.team === 'foxes' ? 'the Foxes' : 'the Gulls'}!`;
+          match.tickerTimer = 2.5;
+        } else {
+          // A poke, not a steal: the ball squirts loose and the scramble is on.
+          const dx = carrier.x - defender.x;
+          const dy = carrier.y - defender.y;
+          const length = Math.hypot(dx, dy) || 1;
+          kickBall(match, defender, carrier.x + (dx / length) * 190, carrier.y + (dy / length) * 190, 320, 60);
+          match.ticker = `${defender.name} pokes it loose!`;
+          match.tickerTimer = 2;
+        }
         events |= EVENT_KICK;
         break;
       }
@@ -251,22 +268,30 @@ export function resolveChallenges(match) {
     return events;
   }
   // Loose ball: the keeper dives on a hard shot; anyone else traps a slow ball.
+  // The player who just kicked it gets a short grace: they cannot trap or
+  // "save" their own pass the instant it leaves their foot.
   const speed = Math.hypot(ball.vx, ball.vy);
   for (const player of allPlayers(match)) {
+    if (player === ball.lastTouchPlayer && match.time - ball.lastKickAt < 0.3) continue;
     const d = distance(player.x, player.y, ball.x, ball.y);
-    const reach = player.role === 'GK' ? 30 : PLAYER.trapRange;
+    const reach = player.role === 'GK' ? 34 : PLAYER.trapRange;
     if (d > reach) continue;
     if (speed > 520 && player.role !== 'GK') continue;
     if (ball.z > 26 && player.role !== 'GK') continue;
     if (player.role === 'GK' && speed > 520) {
-      // A save: parry the ball away and up instead of catching it.
-      ball.vx = -ball.vx * 0.35 + (match.random() - 0.5) * 120;
-      ball.vy = (match.random() < 0.5 ? -1 : 1) * (180 + match.random() * 120);
-      ball.vz = 240;
-      ball.lastTouch = player.team;
-      match.ticker = `${player.name} gets a glove to it — what a save!`;
-      match.tickerTimer = 3;
-      return EVENT_SAVE;
+      // Even a diving keeper does not hold everything: about a third of the
+      // hard shots on target beat the dive and fly on into the net.
+      if (match.random() < 0.62) {
+        ball.vx = -ball.vx * 0.35 + (match.random() - 0.5) * 120;
+        ball.vy = (match.random() < 0.5 ? -1 : 1) * (180 + match.random() * 120);
+        ball.vz = 240;
+        ball.lastTouch = player.team;
+        ball.lastTouchPlayer = player;
+        match.ticker = `${player.name} gets a glove to it — what a save!`;
+        match.tickerTimer = 3;
+        return EVENT_SAVE;
+      }
+      return events;
     }
     giveBall(match, player);
     return events;

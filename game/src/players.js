@@ -19,6 +19,7 @@ export function createPlayer(teamKey, spec, x, y) {
     homeX: x,
     homeY: y,
     tackleCooldown: 0,
+    holdTime: 0,
     hasBall: false,
   };
 }
@@ -74,6 +75,7 @@ export function createMatch(seed) {
       holder: null,
       lastTouch: 'foxes',
       lastTouchPlayer: null,
+      lastKickAt: -10,
       trail: [],
     },
     score: { foxes: 0, gulls: 0 },

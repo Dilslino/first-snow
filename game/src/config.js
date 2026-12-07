@@ -30,7 +30,7 @@ export const BALL = {
   friction: 1.35,
   maxSpeed: 980,
   passSpeed: 540,
-  shootSpeed: 820,
+  shootSpeed: 780,
   shootLift: 300,
   dribbleGap: 17,
 };
