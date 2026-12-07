@@ -1,0 +1,204 @@
+// Midnight Derby — the deterministic screenshot scenes behind
+// ?shot=start|play|goal|end. Each one plays the real rules forward from a fresh
+// match for a fixed script, steered by the autopilot, so the frame is what a
+// real game looks like and the same seed always gives the same frame.
+
+import { GOAL_CELEBRATION_SECONDS, HALFTIME_SECONDS, PITCH, STEP } from './config.js';
+import { createMatch, registerGoal, resetForKickoff, teamPlayers } from './players.js';
+import { EVENT_GOAL, giveBall, shootBall, stepBall } from './physics.js';
+import { autopilotStep, stepAllAi } from './ai.js';
+import { SCREEN_FULLTIME, SCREEN_GOAL, SCREEN_PLAY } from './render.js';
+
+/** Confetti falls, the crowd settles and the shake fades — shared by shots and play. */
+export function stepCelebration(match, dt) {
+  for (const piece of match.confetti) {
+    piece.x += piece.vx * dt;
+    piece.y += piece.vy * dt;
+    piece.vy += 60 * dt;
+    piece.spin += dt * 3;
+    if (piece.y > 720) {
+      piece.y = -10;
+      piece.x = 320 + match.random() * 640;
+    }
+  }
+  match.crowdJump = Math.max(0, match.crowdJump - dt * 0.45);
+  match.crowdExcitement = Math.max(0.25, match.crowdExcitement - dt * 0.12);
+  match.shake = Math.max(0, match.shake - dt * 14);
+}
+
+/** Advance the clock and the world one fixed step of open play. */
+function stepOpenPlay(match, dt, useAutopilot) {
+  let events;
+  if (useAutopilot) events = autopilotStep(match, dt);
+  else events = stepAllAi(match, dt);
+  match.clock += dt;
+  stepCelebration(match, dt);
+  return events;
+}
+
+/**
+ * Set `match` to the named scene (start, play, goal or end; any other name is
+ * start) and return the screen to draw over it.
+ */
+export function stageShot(name, match) {
+  if (name === 'goal') return stageGoalShot(match);
+  if (name === 'end') return stageEndShot(match);
+  if (name === 'play') return stagePlayShot(match);
+  return stageStartShot(match);
+}
+
+function stageStartShot(match) {
+  resetForKickoff(match, 'foxes');
+  match.phase = 'play';
+  match.clock = 0;
+  match.half = 1;
+  match.ticker = 'Kick-off at Lantern Park — Ember Foxes get us under way.';
+  match.tickerTimer = 10;
+  match.time = 0.5;
+  return { screen: SCREEN_PLAY };
+}
+
+function stagePlayShot(match) {
+  resetForKickoff(match, 'foxes');
+  match.phase = 'play';
+  match.clock = 34;
+  match.half = 1;
+  match.ticker = 'Wren carries it forward — the Foxes are building an attack.';
+  match.tickerTimer = 10;
+  // Seven seconds of open play, Foxes pushing right. If a goal sneaks in,
+  // restart from kickoff and keep playing so the frame stays midfield action.
+  let remaining = 7;
+  while (remaining > 0) {
+    const events = stepOpenPlay(match, STEP, true);
+    remaining -= STEP;
+    match.time += STEP;
+    if (events & EVENT_GOAL) {
+      resetForKickoff(match, match.goalTeam === 'foxes' ? 'gulls' : 'foxes');
+      match.score = { foxes: 0, gulls: 0 };
+      match.scorers.length = 0;
+      match.phase = 'play';
+    }
+  }
+  // Make sure the ball is alive in midfield for the frame: if play stalled
+  // (a throw-in pause or a dead ball), nudge the carrier forward.
+  const ball = match.ball;
+  if (ball.holder && ball.holder.team === 'foxes') {
+    ball.holder.x = Math.min(ball.holder.x, PITCH.x + PITCH.width * 0.62);
+  }
+  match.time = 7.5;
+  return { screen: SCREEN_PLAY };
+}
+
+function stageGoalShot(match) {
+  resetForKickoff(match, 'foxes');
+  match.phase = 'play';
+  match.clock = 41;
+  match.half = 1;
+  match.score = { foxes: 0, gulls: 0 };
+  match.scorers.length = 0;
+  // Script the finish: Ash with the ball on the edge of the area, the keeper
+  // drawn to the wrong side, a rising shot for the far corner.
+  const shooter = teamPlayers(match, 'foxes').find((player) => player.role === 'FW');
+  const keeper = teamPlayers(match, 'gulls').find((player) => player.role === 'GK');
+  shooter.x = 1005;
+  shooter.y = 380;
+  shooter.facing = 0;
+  keeper.x = PITCH.x + PITCH.width - 26;
+  keeper.y = 428;
+  giveBall(match, shooter);
+  shootBall(match, shooter, 0.9);
+  let scored = false;
+  for (let i = 0; i < 2.5 / STEP; i += 1) {
+    const events = stepOpenPlay(match, STEP, false);
+    match.time += STEP;
+    if (events & EVENT_GOAL) {
+      scored = true;
+      break;
+    }
+  }
+  if (!scored) {
+    // The keeper got there: put the ball over the line and let the real goal
+    // path run — the frame is still the game's own goal state.
+    const ball = match.ball;
+    ball.holder = null;
+    ball.x = PITCH.x + PITCH.width - 5;
+    ball.y = PITCH.goalMouthTop + 30;
+    ball.z = 0;
+    ball.vx = 220;
+    ball.vy = 0;
+    ball.vz = 0;
+    ball.lastTouchPlayer = shooter;
+    stepBall(match, STEP);
+    if (match.phase !== 'goal') registerGoal(match, 'foxes', shooter);
+  }
+  // Let the celebration bloom for half a second so confetti and the crowd read.
+  match.phase = 'goal';
+  match.phaseTimer = GOAL_CELEBRATION_SECONDS;
+  match.crowdJump = 1;
+  match.crowdExcitement = 1;
+  match.shake = 9;
+  for (let i = 0; i < 0.5 / STEP; i += 1) {
+    stepCelebration(match, STEP);
+    match.time += STEP;
+  }
+  match.ticker = `${shooter.name} scores for Ember Foxes! 28' — Lantern Park erupts!`;
+  match.tickerTimer = 10;
+  return { screen: SCREEN_GOAL };
+}
+
+function stageEndShot(match) {
+  resetForKickoff(match, 'foxes');
+  match.phase = 'play';
+  match.clock = 0;
+  match.half = 1;
+  match.score = { foxes: 0, gulls: 0 };
+  match.scorers.length = 0;
+  // Play the whole match at full speed: two 60-second halves, Foxes pushing
+  // with the autopilot, the Gulls defending with the normal AI.
+  let guard = 0;
+  while (match.half <= 2 && guard < 40000) {
+    guard += 1;
+    const events = stepOpenPlay(match, STEP, true);
+    match.time += STEP;
+    if (match.clock >= HALF_SECONDS * 2) break;
+    if (events & EVENT_GOAL) {
+      const conceding = match.goalTeam === 'foxes' ? 'gulls' : 'foxes';
+      for (let i = 0; i < GOAL_CELEBRATION_SECONDS / STEP; i += 1) {
+        stepCelebration(match, STEP);
+        match.time += STEP;
+      }
+      if (match.clock >= HALFTIME_SECONDS * 2) break;
+      if (match.half === 1 && match.clock >= HALFTIME_SECONDS) {
+        match.half = 2;
+        resetForKickoff(match, 'gulls');
+        match.phase = 'play';
+        continue;
+      }
+      resetForKickoff(match, conceding);
+      match.phase = 'play';
+      continue;
+    }
+    if (match.half === 1 && match.clock >= HALFTIME_SECONDS) {
+      match.half = 2;
+      resetForKickoff(match, 'gulls');
+      match.phase = 'play';
+    }
+  }
+  match.clock = HALFTIME_SECONDS * 2;
+  match.half = 2;
+  match.phase = 'fulltime';
+  match.phaseTimer = 0;
+  match.ticker = 'Full time at Lantern Park.';
+  match.tickerTimer = 10;
+  match.confetti.length = 0;
+  match.crowdJump = 0;
+  match.shake = 0;
+  return { screen: SCREEN_FULLTIME };
+}
+
+/** Build a fresh match for a shot name and stage it. */
+export function buildShot(name, seed) {
+  const match = createMatch(seed);
+  const scene = stageShot(name, match);
+  return { match, screen: scene.screen };
+}
